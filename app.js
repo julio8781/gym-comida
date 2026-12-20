@@ -1240,6 +1240,60 @@ async function analizar(parts, tipo){
   cargando=false; render();
 }
 
+/* ===== Cantidad y supermercado de cada artículo (columnas cantidad y super, sql/lista_cantidad_super.sql) ===== */
+const SUPER_DEF = "Mercadona";
+const SUPERS = ["Mercadona","Lidl","Carrefour","Dia","Aldi","Alcampo"];
+// "Azúcar 2", "azúcar x2" o "2 azúcar" → {nombre:"Azúcar", cantidad:2}
+function partirCantidad(t){
+  let m = t.match(/^(.*?)\s*[x×]?\s*(\d{1,3})$/i);
+  if(m && m[1].trim() && parseInt(m[2])>0) return {nombre:m[1].trim(), cantidad:parseInt(m[2])};
+  m = t.match(/^(\d{1,3})\s*[x×]?\s+(.+)$/i);
+  if(m && parseInt(m[1])>0) return {nombre:m[2].trim(), cantidad:parseInt(m[1])};
+  return {nombre:t, cantidad:1};
+}
+function editarArticulo(x){
+  let cant = x.cantidad || 1, sup = x.super || SUPER_DEF;
+  const ov = document.createElement("div");
+  ov.className = "overlay";
+  const pintar = () => {
+    const otro = !SUPERS.includes(sup);
+    ov.innerHTML = `
+    <div class="sheet">
+      <h2 style="margin-bottom:12px">${esc(x.nombre)}</h2>
+      <label>Cantidad</label>
+      <div style="display:flex;align-items:center;gap:14px;margin:6px 0 14px">
+        <button class="btn sec sm" id="ar-menos" style="flex:0 0 52px;font-size:22px">−</button>
+        <span style="font-size:26px;font-weight:800;min-width:40px;text-align:center">${cant}</span>
+        <button class="btn sec sm" id="ar-mas" style="flex:0 0 52px;font-size:22px">+</button>
+      </div>
+      <label>Supermercado</label>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
+        ${SUPERS.map(n=>`<button class="btn sm ${sup===n?"":"sec"}" data-sup="${n}" style="flex:0 0 auto;width:auto;padding:8px 12px">${n}</button>`).join("")}
+        <button class="btn sm ${otro?"":"sec"}" data-sup="" style="flex:0 0 auto;width:auto;padding:8px 12px">Otro…</button>
+      </div>
+      ${otro ? `<input type="text" id="ar-otro" placeholder="¿Cuál?" value="${esc(sup)}" style="margin-top:10px">` : ""}
+      <div class="row" style="margin-top:16px">
+        <button class="btn sm" id="ar-ok">Guardar</button>
+        <button class="btn sec sm" id="ar-x">Cerrar</button>
+      </div>
+    </div>`;
+    ov.querySelector("#ar-menos").onclick = () => { cant = Math.max(1, cant-1); pintar(); };
+    ov.querySelector("#ar-mas").onclick = () => { cant = Math.min(99, cant+1); pintar(); };
+    ov.querySelectorAll("[data-sup]").forEach(b => b.onclick = () => { sup = b.dataset.sup; pintar(); if(!sup) ov.querySelector("#ar-otro").focus(); });
+    const io = ov.querySelector("#ar-otro"); if(io) io.oninput = () => { sup = io.value; };
+    ov.querySelector("#ar-x").onclick = () => ov.remove();
+    ov.querySelector("#ar-ok").onclick = async () => {
+      const cambios = {cantidad: cant, super: (sup||"").trim() || SUPER_DEF};
+      const {error} = await sb.from("pastanaga_lista").update(cambios).eq("id", x.id);
+      if(error){ alert("No se guardó: " + error.message + "\n\n¿Está ejecutado sql/lista_cantidad_super.sql?"); return; }
+      Object.assign(x, cambios); ov.remove(); render();
+    };
+  };
+  pintar();
+  ov.onclick = e => { if(e.target === ov) ov.remove(); };
+  document.body.appendChild(ov);
+}
+
 function renderCompra(){
   const NIV = {excelente:["var(--green)","Excelente"],bueno:["var(--lime)","Bueno"],mediocre:["var(--orange)","Mediocre"],malo:["var(--red)","Malo"]};
   const nv = producto ? (NIV[producto.nivel]||NIV.mediocre) : null;
@@ -1248,7 +1302,10 @@ function renderCompra(){
   const filaItem = x => `
     <div class="entry" style="align-items:center;padding:9px 0">
       <button class="li-chk" data-id="${x.id}" style="width:30px;height:30px;flex-shrink:0;margin-right:10px;border-radius:9px;border:2px solid ${x.comprado?"#c8e6cf":"var(--line)"};background:${x.comprado?"var(--green-soft)":"var(--card)"};color:var(--green);font-weight:800;cursor:pointer">${x.comprado?"✓":""}</button>
-      <p style="flex:1;font-size:15px;${x.fijo?"font-weight:800;":""}${x.comprado?"color:#c7c2bb;text-decoration:line-through;":""}">${esc(x.nombre)}</p>
+      <div class="li-edit" data-id="${x.id}" style="flex:1;min-width:0;cursor:pointer">
+        <p style="font-size:15px;${x.fijo?"font-weight:800;":""}${x.comprado?"color:#c7c2bb;text-decoration:line-through;":""}">${esc(x.nombre)}${(x.cantidad||1)>1?' <span style="color:var(--carrot);font-weight:800">×'+x.cantidad+'</span>':""}</p>
+        <p class="muted" style="font-size:12px;margin-top:1px">🏪 ${esc(x.super||SUPER_DEF)}</p>
+      </div>
       <button class="li-fijo" data-id="${x.id}" style="background:none;border:0;font-size:18px;cursor:pointer;padding:4px;opacity:${x.fijo?1:.35}">⭐</button>
       ${x.fijo?"":'<button class="li-del" data-id="'+x.id+'" style="background:none;border:0;font-size:15px;cursor:pointer;padding:4px">🗑</button>'}
     </div>`;
@@ -1265,14 +1322,14 @@ function renderCompra(){
   ${subCompra==="lista" ? `
   <div class="card">
     <div class="row">
-      <input type="text" id="li-nuevo" placeholder="Añadir a la lista…">
+      <input type="text" id="li-nuevo" placeholder="Añadir… (ej.: Azúcar 2)">
       <button class="btn sm" style="flex:0 0 54px" id="li-add">+</button>
     </div>
     <div class="row" style="margin-top:8px">
       <button class="btn sec sm" id="li-sugerir" ${cargando?"disabled":""}>${cargando?'<span class="spin" style="border-color:rgba(0,0,0,.15);border-top-color:var(--ink)"></span>Pensando…':"🧠 Sugerir básicos"}</button>
       <button class="btn sec sm" id="li-reset">🔄 Nueva compra</button>
     </div>
-    <p class="muted" style="margin-top:8px">⭐ = básico: nunca se borra, al comprarlo se pone en gris. "Nueva compra" reactiva todos los básicos y limpia lo suelto ya comprado.</p>
+    <p class="muted" style="margin-top:8px">Toca un artículo para cambiar la cantidad o el súper. ⭐ = básico: nunca se borra, al comprarlo se pone en gris. "Nueva compra" reactiva todos los básicos y limpia lo suelto ya comprado.</p>
   </div>
   ${fijos.length ? '<div class="card"><h2>Básicos ⭐</h2>'+fijos.map(filaItem).join("")+'</div>' : ""}
   ${sueltos.length ? '<div class="card"><h2>Lo demás</h2>'+sueltos.map(filaItem).join("")+'</div>' : ""}
@@ -1336,8 +1393,9 @@ function renderCompra(){
   if(liAdd){
     const anadir = async ()=>{
       const inp = document.getElementById("li-nuevo");
-      const n = inp.value.trim(); if(!n) return;
-      const {error} = await sb.from("pastanaga_lista").insert({nombre:n});
+      const t = inp.value.trim(); if(!t) return;
+      const {nombre:n, cantidad} = partirCantidad(t);
+      const {error} = await sb.from("pastanaga_lista").insert(cantidad>1 ? {nombre:n, cantidad} : {nombre:n});
       if(error){ errorMsg = error.message; } else await cargarCompra();
       render();
     };
@@ -1365,6 +1423,9 @@ function renderCompra(){
     const x = lista.find(i=>i.id===parseInt(b.dataset.id)); if(!x) return;
     await sb.from("pastanaga_lista").update({comprado:!x.comprado}).eq("id",x.id);
     x.comprado = !x.comprado; render();
+  });
+  document.querySelectorAll(".li-edit").forEach(el=>el.onclick=()=>{
+    const x = lista.find(i=>i.id===parseInt(el.dataset.id)); if(x) editarArticulo(x);
   });
   document.querySelectorAll(".li-fijo").forEach(b=>b.onclick=async ()=>{
     const x = lista.find(i=>i.id===parseInt(b.dataset.id)); if(!x) return;
