@@ -865,7 +865,7 @@ function renderDiario(){
   app.innerHTML = `
   <div class="topbar">
     <div><h1>${mio ? "Hola, "+esc(perfil.nombre)+" 🥕" : esc(pAct.nombre)}</h1></div>
-    <div style="display:flex;align-items:center;gap:8px">${htmlSelectorTema()}<button class="gear" id="btn-ajustes">⚙️</button></div>
+    <div style="display:flex;align-items:center;gap:8px">${htmlSelectorTema()}${window.sugBotonHTML?sugBotonHTML():""}<button class="gear" id="btn-ajustes">⚙️</button></div>
   </div>
 
   ${parejaPerfil ? `
@@ -1249,7 +1249,7 @@ function renderCompra(){
     </div>`;
 
   app.innerHTML = `
-  <div class="topbar"><h1>Compra 🛒</h1><div style="display:flex;align-items:center;gap:8px">${htmlSelectorTema()}<button class="gear" id="btn-ajustes">⚙️</button></div></div>
+  <div class="topbar"><h1>Compra 🛒</h1><div style="display:flex;align-items:center;gap:8px">${htmlSelectorTema()}${window.sugBotonHTML?sugBotonHTML():""}<button class="gear" id="btn-ajustes">⚙️</button></div></div>
   <div class="seg" style="margin-bottom:12px">
     <button data-s="lista" class="${subCompra==="lista"?"on":""}">📝 Lista</button>
     <button data-s="despensa" class="${subCompra==="despensa"?"on":""}">🧊 Despensa</button>
@@ -1432,7 +1432,7 @@ function renderGym(){
   if(modoEditar && mio){
     const ids = (rut[diaGym]||[]).filter(id=>BIB[id]);
     app.innerHTML = `
-    <div class="topbar"><h1>Mi rutina ✏️</h1><div style="display:flex;align-items:center;gap:8px">${htmlSelectorTema()}<button class="gear" id="btn-ajustes">⚙️</button></div></div>
+    <div class="topbar"><h1>Mi rutina ✏️</h1><div style="display:flex;align-items:center;gap:8px">${htmlSelectorTema()}${window.sugBotonHTML?sugBotonHTML():""}<button class="gear" id="btn-ajustes">⚙️</button></div></div>
     <div class="seg" style="margin-bottom:10px">
       ${["A","B","C","D"].map(d=>`<button data-d="${d}" class="${diaGym===d?"on":""}" style="font-size:12px">${esc(nombreRutina(perfil,d))}</button>`).join("")}
     </div>
@@ -1505,7 +1505,7 @@ function renderGym(){
   if(mio && esHoyG && !reg && window.habitoSugerir){ const s = habitoSugerir(); if(s) diaGym = s; }
 
   app.innerHTML = `
-  <div class="topbar"><h1>Gym 🏋️</h1><div style="display:flex;align-items:center;gap:8px">${htmlSelectorTema()}<button class="gear" id="btn-ajustes">⚙️</button></div></div>
+  <div class="topbar"><h1>Gym 🏋️</h1><div style="display:flex;align-items:center;gap:8px">${htmlSelectorTema()}${window.sugBotonHTML?sugBotonHTML():""}<button class="gear" id="btn-ajustes">⚙️</button></div></div>
 
   ${parejaPerfil ? `
   <div class="seg" style="margin-bottom:10px">
