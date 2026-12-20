@@ -247,7 +247,7 @@ function bloqueEscena({total, objetivo, entreno, nombre}){
 
 // Cada ejercicio tiene 2 fotos (inicio y final) en img/ej/<id>/0.jpg y 1.jpg, de Free Exercise DB,
 // dominio público (github.com/yuhonas/free-exercise-db). Antes eran GIF de una web con derechos.
-const SIN_FOTO = new Set(["burpees"]);   // no está en esa base de datos
+const SIN_FOTO = new Set(["burpees","press_inclinado_barra"]);   // no está en esa base de datos
 const GRUPOS = ["En casa","Pecho","Espalda","Pierna","Hombro","Bíceps","Tríceps","Core","Cardio"];
 const BIB = {
   flexiones:{n:"Flexiones",m:"En casa",s:"3 × máximo",p:0,tips:["Cuerpo en línea recta, abdomen apretado","Si no salen, apoya las rodillas y a subir de nivel"]},
@@ -259,6 +259,7 @@ const BIB = {
   superman:{n:"Superman (lumbar)",m:"En casa",s:"3 × 12",p:0,tips:["Boca abajo, levanta brazos y piernas a la vez","Movimiento suave, sin tirones"]},
   abdominal_bicicleta:{n:"Abdominal bicicleta",m:"En casa",s:"3 × 20",p:0,tips:["Codo hacia la rodilla contraria","No tires del cuello con las manos"]},
   press_banca:{n:"Press banca",m:"Pecho",s:"3 × 8-10",p:1,tips:["Baja la barra al pecho con control, sin rebotar","Pies firmes en el suelo y escápulas juntas"]},
+  press_inclinado_barra:{n:"Press inclinado con barra",m:"Pecho",s:"3 × 8-10",p:1,tips:["Banco inclinado a 30-45º, la barra baja a la parte alta del pecho","Agarre un poco más ancho que los hombros y pies firmes en el suelo"]},
   press_inclinado:{n:"Press inclinado con mancuernas",m:"Pecho",s:"3 × 10",p:1,tips:["Banco a 30-45º, no más","Baja hasta sentir el estiramiento del pecho"]},
   aperturas:{n:"Aperturas con mancuernas",m:"Pecho",s:"3 × 12",p:1,tips:["Codos ligeramente flexionados todo el rato","Movimiento de abrazo, no de press"]},
   fondos:{n:"Fondos en paralelas",m:"Pecho",s:"3 × máximo",p:0,tips:["Inclínate hacia delante para dar más pecho","Si no llegas, usa la máquina asistida"]},
@@ -310,6 +311,10 @@ const RUTINA_BARRIGA = {
     D:"Rutina en casa · sin material · descansa 60-90 seg entre series",
   },
 };
+// La de siempre de Julio (20/12/2026): press banca, inclinado con barra y curl martillo.
+// La cinta va en el bloque de cardio de la sesión (cardio.js), no como ejercicio.
+const RUTINA_PECHO_A = ["press_banca","press_inclinado_barra","curl_martillo"];
+
 const RUTINA_DEF = {
   A:["sentadilla","press_banca","remo_mancuerna","plancha","elevaciones_piernas"],
   B:["peso_muerto","press_militar","jalon_pecho","crunch_polea","plancha_lateral"],
@@ -1524,7 +1529,14 @@ function renderGym(){
 
   ${window.medidasHTML ? medidasHTML() : ""}
 
-  ${mio && !(rut.A||[]).includes("calentamiento") ? `
+  ${mio && !(rut.A||[]).includes("press_inclinado_barra") ? `
+  <div class="card" style="border:2px dashed var(--green)">
+    <p style="font-weight:800">💪 Pecho y bíceps (la de siempre)</p>
+    <p class="muted" style="margin:4px 0 10px">Press banca, press inclinado con barra y curl martillo. La cinta, en el bloque de cardio. Se pone en tu rutina A; las demás no se tocan.</p>
+    <button class="btn sm" id="g-pecho">Usarla</button>
+  </div>` : ""}
+
+  ${mio && !(rut.A||[]).includes("calentamiento") && !(rut.A||[]).includes("press_inclinado_barra") ? `
   <div class="card" style="border:2px dashed var(--carrot)">
     <p style="font-weight:800">🔥 Rutina nueva para perder barriga</p>
     <p class="muted" style="margin:4px 0 10px">~45 min con máquinas: calentamiento, pesas y 15 min de cuesta al final.</p>
@@ -1672,6 +1684,15 @@ function renderGym(){
   if(gb) gb.onclick = async ()=>{
     if(!confirm("¿Cambiar tus 4 rutinas por la de perder barriga? Tus kg apuntados y lo ya registrado no se tocan.")) return;
     perfil.rutina = JSON.parse(JSON.stringify(RUTINA_BARRIGA));
+    await guardarRutina(); render();
+  };
+  const gPecho = document.getElementById("g-pecho");
+  if(gPecho) gPecho.onclick = async ()=>{
+    materializarRutina();
+    perfil.rutina.A = [...RUTINA_PECHO_A];
+    perfil.rutina.nombres.A = "Pecho y bíceps";
+    perfil.rutina.notas = {...(perfil.rutina.notas||{}), A:"Tu rutina de siempre · descansa 90 seg entre series · la cinta, en el bloque de cardio"};
+    diaGym = "A";
     await guardarRutina(); render();
   };
   const ged = document.getElementById("g-editar");
